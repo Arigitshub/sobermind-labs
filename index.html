@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoberMind Labs | Offline-First Attention & Performance Systems</title>
+    <meta name="description" content="SoberMind Labs designs sovereign, offline-first, terminal-centric tools for attention management, real-time market execution, cognitive extraction, and systems engineering.">
+    <meta name="keywords" content="SoberMind, Omniscribe, ContextForge, TermAnimate, SovereignTrade, Offline-First, Privacy, Terminal GUI">
+    <meta name="author" content="SoberMind Labs">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: hsl(230, 25%, 7%);
+            --card-bg: rgba(13, 20, 38, 0.45);
+            --cyan-accent: hsl(186, 100%, 48%);
+            --magenta-accent: hsl(310, 100%, 48%);
+            --green-accent: hsl(145, 100%, 45%);
+            --text-primary: #ffffff;
+            --text-secondary: #a0aec0;
+            --border-glow: rgba(255, 255, 255, 0.08);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* Ambient Glow Gradients */
+        .ambient-glow {
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 242, 254, 0.08) 0%, rgba(224, 0, 255, 0.03) 70%, transparent 100%);
+            top: -200px;
+            left: -100px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .ambient-glow-2 {
+            position: absolute;
+            width: 800px;
+            height: 800px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(224, 0, 255, 0.05) 0%, rgba(0, 242, 254, 0.02) 60%, transparent 100%);
+            bottom: -200px;
+            right: -200px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Container & Navigation */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            position: relative;
+        }
+
+        header {
+            padding: 2rem 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-glow);
+        }
+
+        .logo {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--cyan-accent) 0%, var(--magenta-accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+
+        .nav-links a:hover {
+            color: var(--cyan-accent);
+        }
+
+        /* Hero Section */
+        .hero {
+            padding: 8rem 0 6rem 0;
+            text-align: center;
+        }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 4rem;
+            font-weight: 900;
+            line-height: 1.1;
+            letter-spacing: -1px;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(135deg, #ffffff 30%, #a0aec0 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-accent {
+            background: linear-gradient(135deg, var(--cyan-accent) 0%, var(--magenta-accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 1.25rem;
+            color: var(--text-secondary);
+            max-width: 800px;
+            margin: 0 auto 3rem auto;
+            font-weight: 300;
+        }
+
+        /* Mission Statement */
+        .mission-panel {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-glow);
+            border-radius: 20px;
+            padding: 3rem;
+            margin-bottom: 6rem;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .mission-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.1) 0%, rgba(224, 0, 255, 0.05) 100%);
+            opacity: 0;
+            transition: var(--transition);
+            z-index: -1;
+        }
+
+        .mission-panel:hover::before {
+            opacity: 1;
+        }
+
+        .mission-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+            color: var(--cyan-accent);
+        }
+
+        .mission-text {
+            font-size: 1.15rem;
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-weight: 400;
+        }
+
+        /* Ecosystem Grid */
+        .section-header {
+            margin-bottom: 3rem;
+            text-align: center;
+        }
+
+        .section-header h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 2rem;
+            margin-bottom: 6rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: var(--transition);
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .card::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, var(--cyan-accent), var(--magenta-accent));
+            border-radius: 0 0 16px 16px;
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 15px 35px rgba(0, 242, 254, 0.15);
+        }
+
+        .card:hover::after {
+            opacity: 1;
+        }
+
+        .card-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .card-badge {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--cyan-accent);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .card-version {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-family: monospace;
+        }
+
+        .card h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            color: #ffffff;
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-bottom: 1.5rem;
+            flex-grow: 1;
+        }
+
+        .card-link {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--cyan-accent);
+            transition: var(--transition);
+        }
+
+        .card:hover .card-link {
+            color: var(--magenta-accent);
+            padding-left: 5px;
+        }
+
+        /* SVG Architecture Diagram */
+        .diagram-section {
+            background: var(--card-bg);
+            border: 1px solid var(--border-glow);
+            border-radius: 20px;
+            padding: 4rem 2rem;
+            text-align: center;
+            margin-bottom: 6rem;
+        }
+
+        .diagram-container {
+            max-width: 900px;
+            margin: 2rem auto 0 auto;
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border-glow);
+            padding: 4rem 0;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        footer p {
+            margin-bottom: 1rem;
+        }
+
+        .footer-brand {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ambient-glow"></div>
+    <div class="ambient-glow-2"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo" id="main-logo">SoberMind Labs</div>
+            <ul class="nav-links">
+                <li><a href="#mission">Mission</a></li>
+                <li><a href="#ecosystem">Ecosystem</a></li>
+                <li><a href="#architecture">Architecture</a></li>
+            </ul>
+        </header>
+
+        <!-- Hero Section -->
+        <section class="hero">
+            <h1 id="hero-title">Offline-First Systems for<br><span class="hero-accent">Attention & Execution</span></h1>
+            <p class="subtitle" id="hero-subtitle">We engineer zero-dependency local software, terminal dashboards, and cognitive pipelines designed to bypass tracking, capture focus, and restore intellectual sovereignty.</p>
+        </section>
+
+        <!-- Mission Section -->
+        <section id="mission" class="mission-panel">
+            <h2 class="mission-title" id="mission-headline">Our Core Directive</h2>
+            <p class="mission-text" id="mission-body">
+                Modern computing has become an autopilot distraction layer. At SoberMind Labs, we build tools that interrupt cognitive decay. By utilizing offline-first audio analysis, terminal-native high-frequency execution pipelines, and hardware-efficient interfaces, we empower users with complete data ownership and focus preservation. No external metrics tracking, no cloud dependencies, no friction.
+            </p>
+        </section>
+
+        <!-- Ecosystem Section -->
+        <section id="ecosystem">
+            <div class="section-header">
+                <h2 id="ecosystem-headline">The Sovereignty Ecosystem</h2>
+            </div>
+            
+            <div class="grid-container" id="tools-grid">
+                
+                <!-- Card 1: Omniscribe -->
+                <a href="file:///D:/session-transcriber/docs/index.html" class="card" id="card-omniscribe">
+                    <div>
+                        <div class="card-meta">
+                            <span class="card-badge">Audio Engine</span>
+                            <span class="card-version">v0.0.4</span>
+                        </div>
+                        <h3>Omniscribe</h3>
+                        <p>CPU-native audio transcription and offline speaker diarization pipeline with a gorgeous nebula-themed glassmorphism interface.</p>
+                    </div>
+                    <span class="card-link">Explore Docs &rarr;</span>
+                </a>
+
+                <!-- Card 2: Autopilot Interrupter -->
+                <a href="file:///D:/sobermind-interrupter/docs/index.html" class="card" id="card-interrupter">
+                    <div>
+                        <div class="card-meta">
+                            <span class="card-badge">Attention Control</span>
+                            <span class="card-version">v0.0.2</span>
+                        </div>
+                        <h3>Autopilot Interrupter</h3>
+                        <p>Synthetic wave audio oscillator and interactive 90-second sensory grounding engine engineered to break compulsive loops.</p>
+                    </div>
+                    <span class="card-link">Explore Docs &rarr;</span>
+                </a>
+
+                <!-- Card 3: Therapy Synthesis Suite -->
+                <a href="file:///D:/therapy-synthesis-suite/docs/index.html" class="card" id="card-therapy">
+                    <div>
+                        <div class="card-meta">
+                            <span class="card-badge">Cognitive Logs</span>
+                            <span class="card-version">v1.0.0</span>
+                        </div>
+                        <h3>Therapy Synthesis Suite</h3>
+                        <p>Client-side intake parsing and diagnostic profile compiler running completely offline for psychological data security.</p>
+                    </div>
+                    <span class="card-link">Explore Docs &rarr;</span>
+                </a>
+
+                <!-- Card 4: Nexus Platform -->
+                <a href="file:///D:/cyber%20security%20etc/docs/index.html" class="card" id="card-nexus">
+                    <div>
+                        <div class="card-meta">
+                            <span class="card-badge">SecOps Multi-Agent</span>
+                            <span class="card-version">v1.2.0</span>
+                        </div>
+                        <h3>Nexus Pentesting</h3>
+                        <p>Multi-agent platform coordinating scanning, threat auditting, reporting, and Git patch calculation engines locally.</p>
+                    </div>
+                    <span class="card-link">Explore Docs &rarr;</span>
+                </a>
+
+                <!-- Card 5: SovereignTrade CLI -->
+                <a href="file:///D:/sovereign-trade-cli/docs/index.html" class="card" id="card-sovereign">
+                    <div>
+                        <div class="card-meta">
+                            <span class="card-badge">Financial Execution</span>
+                            <span class="card-version">v1.0.0</span>
+                        </div>
+                        <h3>SovereignTrade CLI</h3>
+                        <p>Zero-dependency high-frequency scalping terminal with non-blocking key capture and native Alpaca REST integration.</p>
+                    </div>
+                    <span class="card-link">Explore Docs &rarr;</span>
+                </a>
+
+                <!-- Card 6: ContextForge -->
+                <a href="file:///D:/contextforge/docs/index.html" class="card" id="card-contextforge">
+                    <div>
+                        <div class="card-meta">
+                            <span class="card-badge">Python Library</span>
+                            <span class="card-version">v1.0.0</span>
+                        </div>
+                        <h3>ContextForge</h3>
+                        <p>Rule-based heuristics post-processor for automatically extracting somatic logs, conflict indicators, and actions from raw transcripts.</p>
+                    </div>
+                    <span class="card-link">Explore Docs &rarr;</span>
+                </a>
+
+                <!-- Card 7: TermAnimate -->
+                <a href="file:///D:/termanimate/docs/index.html" class="card" id="card-termanimate">
+                    <div>
+                        <div class="card-meta">
+                            <span class="card-badge">Terminal Graphics</span>
+                            <span class="card-version">v1.0.0</span>
+                        </div>
+                        <h3>TermAnimate</h3>
+                        <p>Fluid mathematical terminal graphics and animations engine leveraging 24-bit True Color ANSI escape sequences.</p>
+                    </div>
+                    <span class="card-link">Explore Docs &rarr;</span>
+                </a>
+
+            </div>
+        </section>
+
+        <!-- Architecture Diagram Section -->
+        <section id="architecture" class="diagram-section">
+            <h2 id="architecture-title">Ecosystem Integration Pipeline</h2>
+            <div class="diagram-container">
+                <svg viewBox="0 0 800 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto;">
+                    <!-- Definitions for gradients -->
+                    <defs>
+                        <linearGradient id="cyan-magenta" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#00f2fe"/>
+                            <stop offset="100%" stop-color="#e000ff"/>
+                        </linearGradient>
+                        <linearGradient id="dark-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#111827"/>
+                            <stop offset="100%" stop-color="#1f2937"/>
+                        </linearGradient>
+                    </defs>
+                    
+                    <!-- Nodes -->
+                    <!-- Input Audio -->
+                    <rect x="20" y="110" width="130" height="80" rx="10" fill="url(#dark-blue)" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/>
+                    <text x="85" y="145" fill="#ffffff" font-family="'Outfit', sans-serif" font-weight="700" font-size="14" text-anchor="middle">Audio Input</text>
+                    <text x="85" y="165" fill="#a0aec0" font-family="'Inter', sans-serif" font-size="11" text-anchor="middle">WAV / MP3 / AMR</text>
+                    
+                    <!-- Arrow 1 -->
+                    <path d="M150 150 H190" stroke="url(#cyan-magenta)" stroke-width="2" marker-end="url(#arrow)"/>
+                    
+                    <!-- Omniscribe Node -->
+                    <rect x="200" y="110" width="130" height="80" rx="10" fill="url(#dark-blue)" stroke="#00f2fe" stroke-width="1.5"/>
+                    <text x="265" y="145" fill="#ffffff" font-family="'Outfit', sans-serif" font-weight="700" font-size="14" text-anchor="middle">Omniscribe</text>
+                    <text x="265" y="165" fill="#a0aec0" font-family="'Inter', sans-serif" font-size="11" text-anchor="middle">Diarization Engine</text>
+
+                    <!-- Arrow 2 -->
+                    <path d="M330 150 H370" stroke="url(#cyan-magenta)" stroke-width="2" marker-end="url(#arrow)"/>
+
+                    <!-- ContextForge Node -->
+                    <rect x="380" y="110" width="130" height="80" rx="10" fill="url(#dark-blue)" stroke="#e000ff" stroke-width="1.5"/>
+                    <text x="445" y="145" fill="#ffffff" font-family="'Outfit', sans-serif" font-weight="700" font-size="14" text-anchor="middle">ContextForge</text>
+                    <text x="445" y="165" fill="#a0aec0" font-family="'Inter', sans-serif" font-size="11" text-anchor="middle">Heuristic Extraction</text>
+                    
+                    <!-- Split Arrows -->
+                    <!-- To Interrupter (Top) -->
+                    <path d="M510 150 Q560 150 560 70 H600" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+                    <!-- To Diagnostics (Middle) -->
+                    <path d="M510 150 H600" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+                    <!-- To Trading/Pentest (Bottom) -->
+                    <path d="M510 150 Q560 150 560 230 H600" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+
+                    <!-- Autopilot Interrupter -->
+                    <rect x="610" y="30" width="160" height="60" rx="10" fill="url(#dark-blue)" stroke="rgba(255,255,255,0.1)"/>
+                    <text x="690" y="55" fill="#ffffff" font-family="'Outfit', sans-serif" font-weight="700" font-size="12" text-anchor="middle">Autopilot Interrupter</text>
+                    <text x="690" y="72" fill="#a0aec0" font-family="'Inter', sans-serif" font-size="10" text-anchor="middle">Sensory Grounding</text>
+
+                    <!-- Therapy Suite -->
+                    <rect x="610" y="120" width="160" height="60" rx="10" fill="url(#dark-blue)" stroke="rgba(255,255,255,0.1)"/>
+                    <text x="690" y="145" fill="#ffffff" font-family="'Outfit', sans-serif" font-weight="700" font-size="12" text-anchor="middle">Therapy Synthesis</text>
+                    <text x="690" y="162" fill="#a0aec0" font-family="'Inter', sans-serif" font-size="10" text-anchor="middle">Clinical Intake Logs</text>
+
+                    <!-- SovereignTrade / Nexus -->
+                    <rect x="610" y="210" width="160" height="60" rx="10" fill="url(#dark-blue)" stroke="rgba(255,255,255,0.1)"/>
+                    <text x="690" y="235" fill="#ffffff" font-family="'Outfit', sans-serif" font-weight="700" font-size="12" text-anchor="middle">SovereignTrade / Nexus</text>
+                    <text x="690" y="252" fill="#a0aec0" font-family="'Inter', sans-serif" font-size="10" text-anchor="middle">Execution Systems</text>
+                </svg>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer>
+            <div class="footer-brand">SoberMind Labs</div>
+            <p>&copy; 2026 SoberMind Labs. Built for offline cognitive sovereignty.</p>
+            <p style="font-size:0.75rem; color: #718096;">All applications operate locally. Zero data telemetry enabled by design.</p>
+        </footer>
+    </div>
+
+</body>
+</html>
