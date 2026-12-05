@@ -18,6 +18,25 @@ function validEvent(e){if(!e||!uuid.test(e.id)||!['count','water','chess','cravi
 function validReward(r){return r==null||typeof r.label==='string'&&r.label.trim().length>0&&r.label.length<=100&&Number.isInteger(r.goal)&&r.goal>=1&&r.goal<=999&&Number.isSafeInteger(r.updated)&&r.updated>=0&&r.updated<=Date.now()+300000}
 const rates=new Map();
 setInterval(()=>{for(const [ip,v] of rates)if(v.until<Date.now())rates.delete(ip)},60000).unref();
+// Each stream only receives invalidations for its authenticated collection.
+const listeners = new Map();
+function changes(req, res) {
+ const bearer = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '');
+ if (!bearer) return send(res,401,{error:'Recovery key required'});
+ const owner = createHash('sha256').update(bearer[1]).digest('hex');
+ const peers = listeners.get(owner) || new Set();
+ if (peers.size >= 12 || (!peers.size && listeners.size >= 256)) return send(res,429,{error:'Try again shortly'});
+ res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'});
+ listeners.set(owner,peers);
+ peers.add(res);
+ res.write('data: refresh\n\n');
+ const heartbeat = setInterval(()=>res.write(': ping\n\n'),20000);
+ res.once('close',()=>{
+   clearInterval(heartbeat);
+   peers.delete(res);
+   if (!peers.size) listeners.delete(owner);
+ });
+}
 async function sync(req,res){
  const bearer=/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization||'');
  if(!bearer)return send(res,401,{error:'Recovery key required'});
@@ -32,22 +51,26 @@ async function sync(req,res){
  const client=await pool.connect();
  try{
   await client.query('BEGIN');
+  let changed = false;
   if(!lookup){
    await client.query('INSERT INTO practice_collections VALUES ($1) ON CONFLICT DO NOTHING',[owner]);
-   if(input.events.length)await client.query('INSERT INTO practice_tokens (owner_hash,event_id,practice,day,logged_at) SELECT $1,x.id,x.practice,x.day,x.logged_at FROM jsonb_to_recordset($2::jsonb) AS x(id uuid,practice text,day date,logged_at timestamptz) ON CONFLICT DO NOTHING',[owner,JSON.stringify(input.events)]);
-   const r=input.reward;if(r)await client.query('INSERT INTO practice_rewards VALUES ($1,$2,$3,$4) ON CONFLICT(owner_hash) DO UPDATE SET label=excluded.label,goal=excluded.goal,updated=excluded.updated WHERE excluded.updated>practice_rewards.updated',[owner,r.label.trim(),r.goal,r.updated]);
+   if(input.events.length)changed = (await client.query('INSERT INTO practice_tokens (owner_hash,event_id,practice,day,logged_at) SELECT $1,x.id,x.practice,x.day,x.logged_at FROM jsonb_to_recordset($2::jsonb) AS x(id uuid,practice text,day date,logged_at timestamptz) ON CONFLICT DO NOTHING',[owner,JSON.stringify(input.events)])).rowCount > 0;
+   const r=input.reward;if(r)changed = (await client.query('INSERT INTO practice_rewards VALUES ($1,$2,$3,$4) ON CONFLICT(owner_hash) DO UPDATE SET label=excluded.label,goal=excluded.goal,updated=excluded.updated WHERE excluded.updated>practice_rewards.updated',[owner,r.label.trim(),r.goal,r.updated])).rowCount > 0 || changed;
   }
   const exists=(await client.query('SELECT 1 FROM practice_collections WHERE owner_hash=$1',[owner])).rowCount>0;
   const events=(await client.query('SELECT event_id AS id,practice,day::text,logged_at FROM practice_tokens WHERE owner_hash=$1 ORDER BY day,event_id',[owner])).rows;
   for (const entry of events) if (entry.logged_at == null) delete entry.logged_at;
   const reward=(await client.query('SELECT label,goal,updated FROM practice_rewards WHERE owner_hash=$1',[owner])).rows[0]||null;
   if(reward)reward.updated=Number(reward.updated);
-  await client.query('COMMIT');send(res,200,{exists,events,reward});
+  await client.query('COMMIT');
+  if(changed) for(const peer of listeners.get(owner) || []) peer.write('data: refresh\n\n');
+  send(res,200,{exists,events,reward});
  }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
 }
 const server=http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
  try{const path=new URL(req.url,'http://localhost').pathname;
+  if(path==='/api/changes' && req.method==='GET')return changes(req,res);
   if(path==='/api/sync'&&req.method==='POST')return await sync(req,res);
   if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'Method unavailable'});
   if(path==='/health')return send(res,200,{ok:true});

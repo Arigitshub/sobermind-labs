@@ -29,7 +29,7 @@ function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(
 function dateLabel(day,opts){return new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{...opts,timeZone:'America/New_York'})}
 function card(k){const p=practices[k];return '<button class="practice" data-practice="'+k+'"><span class="tile '+k+'">'+icon(k)+'</span><span><strong>'+p.title+'</strong><small>'+p.sub+'</small></span><span class="arrow" aria-hidden="true">↗</span></button>'}
 $('cards').innerHTML=Object.keys(practices).map(card).join('');
-let syncMessage='', busy=false, again=false;
+let syncMessage='', busy=false, again=false, syncRetry;
 function render(){
   const all=events(),today=dayKey(),reward=get('reward');
   $('date').textContent=dateLabel(today,{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
@@ -49,23 +49,35 @@ function render(){
     const title = document.createElement('strong');
     title.textContent = entry.practice === 'craving' ? 'Craving logged' : practices[entry.practice]?.title || 'Practice';
     let when = dateLabel(entry.day,{month:'short',day:'numeric',year:'numeric'});
-    if (entry.logged_at) when += ' · ' + new Date(entry.logged_at).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
-    row.append(title, when);
+    if (entry.logged_at) when += ' · ' + new Date(entry.logged_at).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+    else when += ' · Time not recorded';
+    const stamp = document.createElement('time');
+    stamp.dateTime = entry.logged_at || entry.day;
+    stamp.textContent = when;
+    row.append(title, stamp);
     hist.append(row);
   }
   $('saveStatus').textContent=get('key')?(syncMessage||'Cloud backup enabled'):'Saved on this device';
   document.body.classList.toggle('quiet',!!get('quiet'));
 }
 function route(){const col=location.hash==='#collection';$('studio').hidden=col;$('collection').hidden=!col;for(const [id,active] of [['studioNav',!col],['collectionNav',col]]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')}if(col)window.scrollTo(0,0)}
-window.addEventListener('hashchange',route);window.addEventListener('storage',()=>{render();if(get('key'))queueSync()});
+window.addEventListener('hashchange',route);window.addEventListener('storage', event => {
+  if (!event.key || event.key.startsWith(NS)) { render(); startWatching(); }
+});
 function show(tag,title,body){$('dialogTag').textContent=tag;$('content').innerHTML='<h2 id="dialogTitle">'+title+'</h2>'+body;if(!dialog.open)dialog.showModal();else $('close').focus()}
 $('close').onclick=()=>dialog.close();
+$('openLake').onclick = () => {
+  show('STILLWATER','Lake view','<div class="lakeVista" role="img" aria-label="A golden sun behind mountain ridges above a forest-lined lake"><span class="lakeLight"></span></div><button class="done" id="leaveLake">Back to studio</button>');
+  dialog.classList.add('lakeDialog');
+  $('leaveLake').onclick = () => dialog.close();
+};
+dialog.addEventListener('close', () => dialog.classList.remove('lakeDialog'));
 $('start').onclick=()=>show('GUIDED PAUSE','What feels doable?','<p>Pick one. A small attempt earns a token.</p><div class="choices">'+Object.keys(practices).map(card).join('')+'</div>');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-practice]');if(b)practice(b.dataset.practice)});
 function saveToken(practice, id) {
   const now = new Date();
   const entry = {id, day:dayKey(now), practice};
-  if (practice === 'craving') entry.logged_at = now.toISOString();
+  entry.logged_at = now.toISOString();
   try {
     put('event.' + id, entry);
   } catch {
@@ -98,12 +110,56 @@ function practice(k){
 function chess(){const mirror=events().filter(e=>e.practice==='chess').length%2;const queen=mirror?'b6':'g6',mate=mirror?'b7':'g7',king=mirror?'c6':'f6',black=mirror?'a8':'h8';let selected=false,solved=false;
   function draw(){const board=$('board');board.replaceChildren();for(let r=8;r>=1;r--)for(let f=0;f<8;f++){const sq='abcdefgh'[f]+r;const q=solved?mate:queen;const btn=document.createElement('button');const piece=sq===q?'white queen':sq===king?'white king':sq===black?'black king':'';btn.className='square'+((r+f)%2?' dark':'')+(selected&&sq===queen?' sel':'');btn.setAttribute('aria-label',sq+(piece?' '+piece:''));btn.textContent=({'white queen':'♕','white king':'♔','black king':'♚'})[piece]||'';btn.onclick=()=>{if(solved)return;if(sq===queen){selected=true;btn.classList.add('sel');$('hint').textContent='Now choose a destination.'}else if(selected&&sq===mate){solved=true;draw();$('hint').textContent='Checkmate. Your queen is protected by your king.'}else{$('hint').textContent=selected?'Try moving the queen one square forward.':'Tap the white queen first.'}};board.append(btn)}}draw()}
 $('editReward').onclick=()=>{const r=get('reward');show('YOUR COLLECTION','Choose a reward','<p>Pick something you would enjoy. Unlocking it keeps your full token total.</p><form id="rewardForm"><label for="label">Your reward</label><input id="label" required maxlength="100" placeholder="An evening chess game"><label for="goal">Unlock at this many total tokens</label><input type="number" id="goal" min="1" max="999" value="3" required><button class="done">Save reward</button></form>');if(r){$('label').value=r.label;$('goal').value=r.goal}$('rewardForm').onsubmit=e=>{e.preventDefault();const label=$('label').value.trim();if(!label){$('label').focus();return}put('reward',{label,goal:Number($('goal').value),updated:Date.now()});render();dialog.close();toast('Reward saved');queueSync()}};
-function settings(){const enabled=!!get('key');show('PREFERENCES','Your settings','<label><input id="quiet" type="checkbox" style="width:auto"> Reduce motion</label><hr><h3>Private cloud backup</h3><p>'+ (enabled?'Sync is enabled. Your recovery key opens this collection on another device. Keep it private.':'Progress stays in this browser by default. Enable backup to store your craving log (including times), practice dates, actions and reward in Neon, and restore them on another device.')+'</p>'+(enabled?'<button class="done" id="reveal">Show recovery key</button><p id="keyBox" style="overflow-wrap:anywhere" hidden></p>':'<button class="done" id="enable">Enable cloud backup</button><details><summary>Restore an existing collection</summary><form id="restore"><label for="code">Recovery key</label><input id="code" required pattern="[a-f0-9]{64}" autocomplete="off" spellcheck="false"><p>Restoring merges this device’s tokens into that collection.</p><button class="done">Restore and merge</button></form></details>'));$('quiet').checked=!!get('quiet');$('quiet').onchange=e=>{put('quiet',e.target.checked);render()};
- if(enabled){$('reveal').onclick=()=>{$('keyBox').textContent=get('key');$('keyBox').hidden=false}}else{$('enable').onclick=()=>{put('key',Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join(''));settings();queueSync()};$('restore').onsubmit=async e=>{e.preventDefault();const key=$('code').value.trim(),btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const res=await api(key,{lookup:true});if(!res.exists)throw Error();put('key',key);merge(res);settings();queueSync()}catch{toast('Could not restore. Check the key and your connection.');btn.disabled=false}}}}
+function settings(){const enabled=!!get('key');show('PREFERENCES','Your settings','<label><input id="quiet" type="checkbox" style="width:auto"> Reduce motion</label><hr><h3>Sync across devices</h3><p>'+ (enabled?'On your other device, open Settings and choose Link an existing collection. Enter your private recovery key once.':'Sync stores your tokens, logged times and reward in your private cloud collection. Use the same recovery key on both devices.')+'</p>'+(enabled?'<button class="done" id="reveal">Show recovery key</button><button class="textbtn" id="copyKey">Copy recovery key</button><p id="keyBox" style="overflow-wrap:anywhere" hidden></p>':'<button class="done" id="enable">Enable private sync</button><details><summary>Link an existing collection</summary><form id="restore"><label for="code">Recovery key</label><input id="code" required pattern="[a-f0-9]{64}" autocomplete="off" spellcheck="false"><p>Restoring merges this device’s tokens into that collection.</p><button class="done">Link and merge</button></form></details>'));$('quiet').checked=!!get('quiet');$('quiet').onchange=e=>{put('quiet',e.target.checked);render()};
+ if(enabled){$('copyKey').onclick=async()=>{try{await navigator.clipboard.writeText(get('key')); $('copyKey').textContent='Copied'}catch{$('reveal').click()}};$('reveal').onclick=()=>{$('keyBox').textContent=get('key');$('keyBox').hidden=false}}else{$('enable').onclick=()=>{put('key',Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join(''));settings();queueSync();startWatching()};$('restore').onsubmit=async e=>{e.preventDefault();const key=$('code').value.trim(),btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const res=await api(key,{lookup:true});if(!res.exists)throw Error();put('key',key);merge(res);settings();queueSync();startWatching()}catch{toast('Could not restore. Check the key and your connection.');btn.disabled=false}}}}
 $('settings').onclick=settings;
 async function api(key,data){const res=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data),signal:AbortSignal.timeout(45000)});if(!res.ok)throw Error('Sync unavailable');return res.json()}
-function merge(data){for(const e of data.events)put('event.'+e.id,e);const local=get('reward');if(data.reward&&(!local||data.reward.updated>local.updated))put('reward',data.reward)}
-async function queueSync(){const key=get('key');if(!key)return;if(busy){again=true;return}busy=true;syncMessage='Backing up…';render();try{const all=events();for(let i=0;i<Math.max(1,all.length);i+=200){const result=await api(key,{events:all.slice(i,i+200),reward:get('reward')});merge(result)}syncMessage='Backed up to Neon'}catch{syncMessage='Saved here · backup pending'}finally{busy=false;render();if(again){again=false;queueSync()}}}
-window.addEventListener('online',queueSync);document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();queueSync()}});
-try{route();render();queueSync()}catch{$('saveStatus').textContent='Local storage unavailable. Open in a browser with storage enabled.'}
+function merge(data){for(const e of data.events){if(!get('event.'+e.id))put('event.'+e.id,e);}const local=get('reward');if(data.reward&&(!local||data.reward.updated>local.updated))put('reward',data.reward)}
+async function queueSync(){const key=get('key');if(!key)return;if(busy){again=true;return}clearTimeout(syncRetry);busy=true;syncMessage='Syncing…';render();try{const all=events();for(let i=0;i<Math.max(1,all.length);i+=200){const result=await api(key,{events:all.slice(i,i+200),reward:get('reward')});merge(result)}syncMessage='Collection synced'}catch{syncMessage='Saved here · sync pending';if(navigator.onLine && !document.hidden)syncRetry=setTimeout(queueSync,15000)}finally{busy=false;render();if(again){again=false;queueSync()}}}
+let watchController, watchedKey, retryTimer;
+function startWatching() {
+  const key = document.hidden || !navigator.onLine ? null : get('key');
+  if (key && key === watchedKey) return;
+  watchController?.abort();
+  clearTimeout(retryTimer);
+  watchedKey = key;
+  if (!key) return;
+  const controller = new AbortController();
+  watchController = controller;
+  watch(key, controller);
+}
+async function watch(key, controller) {
+  try {
+    const response = await fetch('/api/changes', {headers:{Authorization:'Bearer '+key}, signal:controller.signal});
+    if (!response.ok) throw Error('Live updates unavailable');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (!controller.signal.aborted) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream:true});
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      if (lines.includes('data: refresh')) {
+        const data = await api(key,{lookup:true});
+        if (controller.signal.aborted) return;
+        merge(data);
+        render();
+      }
+    }
+  } catch {
+    // Offline tokens are already durable on this device.
+  } finally {
+    if (watchController === controller && !controller.signal.aborted) {
+      controller.abort();
+      watchedKey = null;
+      retryTimer = setTimeout(() => { queueSync(); startWatching(); }, 5000);
+    }
+  }
+}
+window.addEventListener('online',()=>{queueSync();startWatching()});
+window.addEventListener('offline',startWatching);
+document.addEventListener('visibilitychange',()=>{startWatching();if(!document.hidden){render();queueSync()}});
+try{route();render();queueSync();startWatching()}catch{$('saveStatus').textContent='Local storage unavailable. Open in a browser with storage enabled.'}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
