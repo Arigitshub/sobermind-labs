@@ -75,11 +75,43 @@ window.addEventListener('hashchange',route);window.addEventListener('storage', e
 function show(tag,title,body){dialog.classList.remove('practicing');$('dialogTag').textContent=tag;$('content').innerHTML='<h2 id="dialogTitle">'+title+'</h2>'+body;if(!dialog.open)dialog.showModal();else $('close').focus()}
 $('close').onclick=()=>dialog.close();
 $('openLake').onclick = () => {
-  show('STILLWATER','Lake view','<div class="lakeVista" role="img" aria-label="A golden sun behind mountain ridges above a forest-lined lake"><canvas class="landscape"></canvas></div><button class="done" id="leaveLake">Back to studio</button>');
+  show('STILLWATER','Lake view','<div class="lakeVista" role="img" aria-label="A golden sun behind mountain ridges above a forest-lined lake"><canvas class="landscape"></canvas><button type="button" class="lakePebble" id="lakePebble" aria-label="Turn the lake pebble" aria-describedby="pebbleHint"><span class="pebbleHalo" aria-hidden="true"></span><span class="pebbleSurface" aria-hidden="true"></span></button></div><p id="pebbleHint">Tap the pebble or slide a finger across it to turn it.</p><button class="done" id="leaveLake">Back to studio</button>');
   dialog.classList.add('lakeDialog');
   window.paintLake($('content').querySelector('canvas'));
+  setupPebble($('lakePebble'));
   $('leaveLake').onclick = () => dialog.close();
 };
+function setupPebble(button) {
+  const surface = button.querySelector('.pebbleSurface');
+  const halo = button.querySelector('.pebbleHalo');
+  let turn = 0;
+  let drag = null;
+  let moved = false;
+  function rotate(value) {
+    turn = value % 360;
+    surface.style.setProperty('--turn', turn + 'deg');
+  }
+  button.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    moved = false;
+    drag = {x: event.clientX, start: turn, id: event.pointerId};
+    button.setPointerCapture(event.pointerId);
+  };
+  button.onpointermove = event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const distance = event.clientX - drag.x;
+    if (Math.abs(distance) > 3) moved = true;
+    if (moved) rotate(drag.start + distance);
+  };
+  button.onlostpointercapture = () => { drag = null; };
+  button.onclick = event => {
+    if (!moved || event.detail === 0) rotate(turn + 30);
+    moved = false;
+    if (document.body.classList.contains('quiet')) return;
+    for (const animation of halo.getAnimations()) animation.cancel();
+    halo.animate([{transform:'scale(.75)',opacity:.55},{transform:'scale(1.65)',opacity:0}], {duration:1000,easing:'ease-out'});
+  };
+}
 dialog.addEventListener('close', () => dialog.classList.remove('lakeDialog','practicing'));
 $('sceneToggle').onclick = () => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return toast('Your device has reduced motion enabled.');

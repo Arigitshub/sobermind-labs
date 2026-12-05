@@ -95,3 +95,13 @@ button.settings,.navwrap nav a,.openLake,dialog .dialogtop button{min-height:44p
 @media(prefers-reduced-motion:reduce){.travelling{display:none}}
 
 .effortNote{display:block;text-align:center;margin-top:6px;color:#4e5c58;font-size:12px}.practicing .effortNote{grid-column:1}
+
+.lakePebble{position:absolute;z-index:2;left:50%;bottom:9%;transform:translateX(-50%);width:106px;height:72px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;touch-action:pan-y;cursor:grab;-webkit-tap-highlight-color:transparent}
+.lakePebble:active{cursor:grabbing}
+.lakePebble:focus-visible{outline:3px solid #fff3ce;outline-offset:4px}
+.pebbleHalo,.pebbleSurface{grid-area:1/1;pointer-events:none}
+.pebbleHalo{width:100%;height:65%;border-radius:50%;border:2px solid #ffdfaa;opacity:0}
+.pebbleSurface{--turn:0deg;width:74%;height:60%;border-radius:55% 44% 46% 53% / 60% 49% 50% 42%;background:radial-gradient(ellipse at 36% 20%,#ffffff55,transparent 60%),repeating-linear-gradient(calc(120deg + var(--turn)),transparent 0 14px,#d5cdbb80 15px,transparent 17px 29px),linear-gradient(155deg,#aeafa2,#80867c 48%,#485453 85%);box-shadow:inset -2px -5px 8px #283b3866,inset 1px 2px 2px #fff3cf99,0 7px 9px -3px #172f3bbf}
+#pebbleHint{font-size:.94rem;line-height:1.45;margin:12px 0}
+.quiet .pebbleHalo{display:none}
+@media(prefers-reduced-motion:reduce){.pebbleHalo{display:none}}
