@@ -3,9 +3,9 @@ const $ = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const NS = 'stillwater.v1.';
 const practices = {
-  count: {title:'Count backward',sub:'Find your own rhythm',icon:'count'},
-  water: {title:'Sip water',sub:'A sensory pause',icon:'water'},
-  chess: {title:'Play a chess puzzle',sub:'One move to focus',icon:'chess'}
+  count: {title:'Count backward',sub:'Find your own rhythm',icon:'count',past:'I tried counting'},
+  water: {title:'Sip water',sub:'A sensory pause',icon:'water',past:'I tried water'},
+  chess: {title:'Play a chess puzzle',sub:'One move to focus',icon:'chess',past:'I tried chess'}
 };
 const paths = {
   waves:'<path d="M2 10q3-4 7-1t7 0 6-1M2 15q3-4 7-1t7 0 6-1M4 6q3-3 6-1t6 0"/>',
@@ -33,6 +33,10 @@ function render(){
   const all=events(),today=dayKey(),reward=get('reward');
   $('date').textContent=dateLabel(today,{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
   $('total').textContent=all.length;$('colTotal').textContent=all.length+' token'+(all.length===1?'':'s');
+  const logCount = all.filter(entry => entry.practice === 'craving').length;
+  const practiceCount = all.length - logCount;
+  $('tokenBreakdown').textContent = logCount + (logCount === 1 ? ' craving logged' : ' cravings logged') +
+    ' · ' + practiceCount + (practiceCount === 1 ? ' practice tried' : ' practices tried');
   const first=all.at(-1)?.day||today;
   const block=Math.max(0,Math.floor((Date.parse(today)-Date.parse(first))/604800000));
   const start=offset(first,block*7);
@@ -41,7 +45,7 @@ function render(){
   $('weekNote').textContent=all.length?dateLabel(start,{month:'short',day:'numeric'})+' – '+dateLabel(offset(start,6),{month:'short',day:'numeric'})+' · New York time':'Your week begins with your first token.';
   $('rewardText').textContent=reward?(all.length>=reward.goal?'Unlocked · ':'')+reward.label+' · '+Math.min(all.length,reward.goal)+' / '+reward.goal+' tokens':'Pick something small to look forward to.';
   $('editReward').textContent=reward?'Edit reward →':'Choose a reward →';
-  const hist=$('history');hist.replaceChildren();if(!all.length)hist.textContent='Your first practice will appear here.';
+  const hist=$('history');hist.replaceChildren();if(!all.length)hist.textContent='Your first check-in or practice will appear here.';
   for (const entry of all) {
     const row = document.createElement('div');
     row.className = 'historyrow';
@@ -54,7 +58,7 @@ function render(){
     stamp.dateTime = entry.logged_at || entry.day;
     stamp.textContent = when;
     row.append(title, stamp);
-    if (entry.started_at && entry.logged_at) {
+    if (entry.practice !== 'craving' && entry.started_at && entry.logged_at) {
       const detail = document.createElement('small');
       const seconds = Math.max(0, Math.round((Date.parse(entry.logged_at) - Date.parse(entry.started_at)) / 1000));
       detail.textContent = 'Practice time · ' + Math.floor(seconds / 60) + 'm ' + (seconds % 60) + 's';
@@ -118,13 +122,53 @@ $('sceneToggle').onclick = () => {
   put('quiet',!get('quiet')); render();
 };
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',render);
-$('start').onclick = () => practice('chess');
+$('start').onclick = () => {
+  const choices = Object.entries(practices).map(([kind, item]) =>
+    '<button type="button" class="practice" data-practice="' + kind + '">' +
+    '<span class="tile ' + kind + '">' + icon(item.icon) + '</span>' +
+    '<span><strong>' + item.title + '</strong><small>' + item.sub + '</small></span></button>'
+  ).join('');
+  show('PRACTICE', 'Choose a practice', '<div class="choices">' + choices + '</div>');
+};
+$('quickLog').onclick = () => {
+  const options = [['craving', 'Craving only', 'waves'], ...Object.entries(practices)
+    .map(([kind, item]) => [kind, item.past, item.icon])];
+  const buttons = options.map(([kind, title, symbol]) =>
+    '<button type="button" class="practice" data-record="' + kind + '">' +
+    '<span class="tile ' + kind + '">' + icon(symbol) + '</span><strong>' + title + '</strong></button>'
+  ).join('');
+  show('QUICK LOG', 'What happened?', '<p>Save one token with the current time.</p><div class="choices" id="quickChoices">' + buttons + '</div>');
+  const id = crypto.randomUUID();
+  $('quickChoices').onclick = event => {
+    const button = event.target.closest('[data-record]');
+    if (!button || !dialog.open || button.disabled) return;
+    button.disabled = true;
+    if (!saveToken(button.dataset.record, id)) {
+      button.disabled = false;
+      return;
+    }
+    dialog.close();
+    toast(button.dataset.record === 'craving' ? 'Craving logged. One token added.' : 'Practice logged. One token added.');
+  };
+};
+$('logCraving').onclick = event => {
+  const button = event.currentTarget;
+  if (button.getAttribute('aria-disabled') === 'true') return;
+  if (!saveToken('craving', crypto.randomUUID())) return;
+  button.setAttribute('aria-disabled', 'true');
+  $('logLabel').textContent = 'Logged ✓';
+  toast('Craving logged. One token added.');
+  setTimeout(() => {
+    button.removeAttribute('aria-disabled');
+    $('logLabel').textContent = 'Log a craving';
+  }, 1800);
+};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-practice]');if(b)practice(b.dataset.practice)});
 function saveToken(practice, id, started) {
   const now = new Date();
   const entry = {id, day:dayKey(now), practice};
   entry.logged_at = now.toISOString();
-  entry.started_at = new Date(Math.min(started, now.getTime())).toISOString();
+  if (started !== undefined) entry.started_at = new Date(Math.min(started, now.getTime())).toISOString();
   try {
     put('event.' + id, entry);
   } catch {
