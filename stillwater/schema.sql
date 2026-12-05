@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS practice_tokens (
   practice text NOT NULL CHECK (practice IN ('count','water','chess','craving')),
   day date NOT NULL,
   logged_at timestamptz,
+  started_at timestamptz,
   PRIMARY KEY (owner_hash,event_id)
 );
 CREATE TABLE IF NOT EXISTS practice_rewards (
