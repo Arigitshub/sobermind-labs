@@ -8,7 +8,13 @@ const pool = new pg.Pool({connectionString:process.env.DATABASE_URL,max:4,connec
 pool.on('error',()=>console.error('Database connection interrupted'));
 const send = (res,status,data) => {res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-function validEvent(e){if(!e||!uuid.test(e.id)||!['count','water','chess'].includes(e.practice)||!/^\d{4}-\d{2}-\d{2}$/.test(e.day))return false;const d=new Date(e.day+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===e.day}
+function validTime(value) {
+  if (value == null) return true;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) && new Date(ms).toISOString() === value;
+}
+function validEvent(e){if(!e||!uuid.test(e.id)||!['count','water','chess','craving'].includes(e.practice)||!validTime(e.logged_at)||!/^\d{4}-\d{2}-\d{2}$/.test(e.day))return false;const d=new Date(e.day+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===e.day}
 function validReward(r){return r==null||typeof r.label==='string'&&r.label.trim().length>0&&r.label.length<=100&&Number.isInteger(r.goal)&&r.goal>=1&&r.goal<=999&&Number.isSafeInteger(r.updated)&&r.updated>=0&&r.updated<=Date.now()+300000}
 const rates=new Map();
 setInterval(()=>{for(const [ip,v] of rates)if(v.until<Date.now())rates.delete(ip)},60000).unref();
@@ -28,11 +34,12 @@ async function sync(req,res){
   await client.query('BEGIN');
   if(!lookup){
    await client.query('INSERT INTO practice_collections VALUES ($1) ON CONFLICT DO NOTHING',[owner]);
-   if(input.events.length)await client.query('INSERT INTO practice_tokens (owner_hash,event_id,practice,day) SELECT $1,x.id,x.practice,x.day FROM jsonb_to_recordset($2::jsonb) AS x(id uuid,practice text,day date) ON CONFLICT DO NOTHING',[owner,JSON.stringify(input.events)]);
+   if(input.events.length)await client.query('INSERT INTO practice_tokens (owner_hash,event_id,practice,day,logged_at) SELECT $1,x.id,x.practice,x.day,x.logged_at FROM jsonb_to_recordset($2::jsonb) AS x(id uuid,practice text,day date,logged_at timestamptz) ON CONFLICT DO NOTHING',[owner,JSON.stringify(input.events)]);
    const r=input.reward;if(r)await client.query('INSERT INTO practice_rewards VALUES ($1,$2,$3,$4) ON CONFLICT(owner_hash) DO UPDATE SET label=excluded.label,goal=excluded.goal,updated=excluded.updated WHERE excluded.updated>practice_rewards.updated',[owner,r.label.trim(),r.goal,r.updated]);
   }
   const exists=(await client.query('SELECT 1 FROM practice_collections WHERE owner_hash=$1',[owner])).rowCount>0;
-  const events=(await client.query('SELECT event_id AS id,practice,day::text FROM practice_tokens WHERE owner_hash=$1 ORDER BY day,event_id',[owner])).rows;
+  const events=(await client.query('SELECT event_id AS id,practice,day::text,logged_at FROM practice_tokens WHERE owner_hash=$1 ORDER BY day,event_id',[owner])).rows;
+  for (const entry of events) if (entry.logged_at == null) delete entry.logged_at;
   const reward=(await client.query('SELECT label,goal,updated FROM practice_rewards WHERE owner_hash=$1',[owner])).rows[0]||null;
   if(reward)reward.updated=Number(reward.updated);
   await client.query('COMMIT');send(res,200,{exists,events,reward});

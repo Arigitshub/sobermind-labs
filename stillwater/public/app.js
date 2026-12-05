@@ -24,7 +24,7 @@ function dayKey(d=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat
 function offset(day,n){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function get(k){const v=localStorage.getItem(NS+k);return v?JSON.parse(v):null}
 function put(k,v){localStorage.setItem(NS+k,JSON.stringify(v))}
-function events(){return Object.keys(localStorage).filter(k=>k.startsWith(NS+'event.')).map(k=>JSON.parse(localStorage.getItem(k))).sort((a,b)=>b.day.localeCompare(a.day))}
+function events(){return Object.keys(localStorage).filter(k=>k.startsWith(NS+'event.')).map(k=>JSON.parse(localStorage.getItem(k))).sort((a,b)=>b.day.localeCompare(a.day)||(b.logged_at||'').localeCompare(a.logged_at||''))}
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3000)}
 function dateLabel(day,opts){return new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{...opts,timeZone:'America/New_York'})}
 function card(k){const p=practices[k];return '<button class="practice" data-practice="'+k+'"><span class="tile '+k+'">'+icon(k)+'</span><span><strong>'+p.title+'</strong><small>'+p.sub+'</small></span><span class="arrow" aria-hidden="true">↗</span></button>'}
@@ -42,8 +42,17 @@ function render(){
   $('weekNote').textContent=all.length?dateLabel(start,{month:'short',day:'numeric'})+' – '+dateLabel(offset(start,6),{month:'short',day:'numeric'})+' · New York time':'Your week begins with your first token.';
   $('rewardText').textContent=reward?(all.length>=reward.goal?'Unlocked · ':'')+reward.label+' · '+Math.min(all.length,reward.goal)+' / '+reward.goal+' tokens':'Pick something small to look forward to.';
   $('editReward').textContent=reward?'Edit reward →':'Choose a reward →';
-  const hist=$('history');hist.replaceChildren();if(!all.length)hist.textContent='Your first practice will appear here.';
-  for(const [day,n] of counts){const row=document.createElement('div');row.className='historyrow';const title=document.createElement('strong');title.textContent=dateLabel(day,{month:'short',day:'numeric',year:'numeric'});row.append(title,n+' token'+(n===1?'':'s'));hist.append(row)}
+  const hist=$('history');hist.replaceChildren();if(!all.length)hist.textContent='Your first craving or practice will appear here.';
+  for (const entry of all) {
+    const row = document.createElement('div');
+    row.className = 'historyrow';
+    const title = document.createElement('strong');
+    title.textContent = entry.practice === 'craving' ? 'Craving logged' : practices[entry.practice]?.title || 'Practice';
+    let when = dateLabel(entry.day,{month:'short',day:'numeric',year:'numeric'});
+    if (entry.logged_at) when += ' · ' + new Date(entry.logged_at).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
+    row.append(title, when);
+    hist.append(row);
+  }
   $('saveStatus').textContent=get('key')?(syncMessage||'Cloud backup enabled'):'Saved on this device';
   document.body.classList.toggle('quiet',!!get('quiet'));
 }
@@ -53,18 +62,43 @@ function show(tag,title,body){$('dialogTag').textContent=tag;$('content').innerH
 $('close').onclick=()=>dialog.close();
 $('start').onclick=()=>show('GUIDED PAUSE','What feels doable?','<p>Pick one. A small attempt earns a token.</p><div class="choices">'+Object.keys(practices).map(card).join('')+'</div>');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-practice]');if(b)practice(b.dataset.practice)});
+function saveToken(practice, id) {
+  const now = new Date();
+  const entry = {id, day:dayKey(now), practice};
+  if (practice === 'craving') entry.logged_at = now.toISOString();
+  try {
+    put('event.' + id, entry);
+  } catch {
+    toast('Could not save. Please allow local storage and try again.');
+    return false;
+  }
+  render();
+  queueSync();
+  return true;
+}
+$('logCraving').onclick = event => {
+  const button = event.currentTarget;
+  if (button.disabled || !saveToken('craving', crypto.randomUUID())) return;
+  button.disabled = true;
+  button.textContent = 'Craving logged · +1 token';
+  toast('Craving logged. One token earned.');
+  setTimeout(() => {
+    button.textContent = 'Log a craving · +1 token';
+    button.disabled = false;
+  }, 2000);
+};
 function practice(k){
   const content={count:'Count from ten down to one, out loud or in your head. Tap the number for a guide.',water:'Take a sip at your own pace. Notice the temperature or how the glass feels in your hand.',chess:'White to move. Tap the white queen, then the square that gives checkmate.'};
   const extra=k==='count'?'<button class="bigcount" id="countdown" aria-label="Count 10, tap for the next number">10</button>':k==='chess'?'<div class="board" id="board" aria-label="Chess puzzle"></div><small id="hint" role="status">White queen to move.</small>':'<div class="tile water" style="margin:20px auto;width:84px;height:84px">'+icon('water')+'</div>';
   show('ONE PRACTICE · ONE TOKEN',practices[k].title,'<p>'+content[k]+'</p>'+extra+'<button class="done" id="earn">I tried it · collect 1 token</button>');
   if(k==='count'){$('countdown').onclick=e=>{const b=e.currentTarget,n=Number(b.textContent)-1;b.textContent=n>0?n:'✓';b.setAttribute('aria-label',n>0?'Count '+n+', tap for the next number':'Count complete');if(n<1)b.disabled=true}}
   if(k==='chess')chess();
-  const id=crypto.randomUUID();$('earn').onclick=()=>{try{put('event.'+id,{id,day:dayKey(),practice:k});render();show('TOKEN COLLECTED','That pause counts.','<div class="center"><div class="coin savedcoin" aria-hidden="true"><span>✦</span></div><p>One token added. It stays yours, whatever happens next.</p></div><button class="done" id="finish">Back to studio</button>');$('finish').onclick=()=>{dialog.close();location.hash='studio'};queueSync()}catch{toast('This browser could not save your token. Please allow local storage and try again.')}};
+  const id=crypto.randomUUID();$('earn').onclick=()=>{if(!saveToken(k,id))return;show('TOKEN COLLECTED','That pause counts.','<div class="center"><div class="coin savedcoin" aria-hidden="true"><span>✦</span></div><p>One token added. It stays yours, whatever happens next.</p></div><button class="done" id="finish">Back to studio</button>');$('finish').onclick=()=>{dialog.close();location.hash='studio'};};
 }
 function chess(){const mirror=events().filter(e=>e.practice==='chess').length%2;const queen=mirror?'b6':'g6',mate=mirror?'b7':'g7',king=mirror?'c6':'f6',black=mirror?'a8':'h8';let selected=false,solved=false;
   function draw(){const board=$('board');board.replaceChildren();for(let r=8;r>=1;r--)for(let f=0;f<8;f++){const sq='abcdefgh'[f]+r;const q=solved?mate:queen;const btn=document.createElement('button');const piece=sq===q?'white queen':sq===king?'white king':sq===black?'black king':'';btn.className='square'+((r+f)%2?' dark':'')+(selected&&sq===queen?' sel':'');btn.setAttribute('aria-label',sq+(piece?' '+piece:''));btn.textContent=({'white queen':'♕','white king':'♔','black king':'♚'})[piece]||'';btn.onclick=()=>{if(solved)return;if(sq===queen){selected=true;btn.classList.add('sel');$('hint').textContent='Now choose a destination.'}else if(selected&&sq===mate){solved=true;draw();$('hint').textContent='Checkmate. Your queen is protected by your king.'}else{$('hint').textContent=selected?'Try moving the queen one square forward.':'Tap the white queen first.'}};board.append(btn)}}draw()}
 $('editReward').onclick=()=>{const r=get('reward');show('YOUR COLLECTION','Choose a reward','<p>Pick something you would enjoy. Unlocking it keeps your full token total.</p><form id="rewardForm"><label for="label">Your reward</label><input id="label" required maxlength="100" placeholder="An evening chess game"><label for="goal">Unlock at this many total tokens</label><input type="number" id="goal" min="1" max="999" value="3" required><button class="done">Save reward</button></form>');if(r){$('label').value=r.label;$('goal').value=r.goal}$('rewardForm').onsubmit=e=>{e.preventDefault();const label=$('label').value.trim();if(!label){$('label').focus();return}put('reward',{label,goal:Number($('goal').value),updated:Date.now()});render();dialog.close();toast('Reward saved');queueSync()}};
-function settings(){const enabled=!!get('key');show('PREFERENCES','Your settings','<label><input id="quiet" type="checkbox" style="width:auto"> Reduce motion</label><hr><h3>Private cloud backup</h3><p>'+ (enabled?'Sync is enabled. Your recovery key opens this collection on another device. Keep it private.':'Progress stays in this browser by default. Enable backup to store your practice dates, actions and reward in Neon, and restore them on another device.')+'</p>'+(enabled?'<button class="done" id="reveal">Show recovery key</button><p id="keyBox" style="overflow-wrap:anywhere" hidden></p>':'<button class="done" id="enable">Enable cloud backup</button><details><summary>Restore an existing collection</summary><form id="restore"><label for="code">Recovery key</label><input id="code" required pattern="[a-f0-9]{64}" autocomplete="off" spellcheck="false"><p>Restoring merges this device’s tokens into that collection.</p><button class="done">Restore and merge</button></form></details>'));$('quiet').checked=!!get('quiet');$('quiet').onchange=e=>{put('quiet',e.target.checked);render()};
+function settings(){const enabled=!!get('key');show('PREFERENCES','Your settings','<label><input id="quiet" type="checkbox" style="width:auto"> Reduce motion</label><hr><h3>Private cloud backup</h3><p>'+ (enabled?'Sync is enabled. Your recovery key opens this collection on another device. Keep it private.':'Progress stays in this browser by default. Enable backup to store your craving log (including times), practice dates, actions and reward in Neon, and restore them on another device.')+'</p>'+(enabled?'<button class="done" id="reveal">Show recovery key</button><p id="keyBox" style="overflow-wrap:anywhere" hidden></p>':'<button class="done" id="enable">Enable cloud backup</button><details><summary>Restore an existing collection</summary><form id="restore"><label for="code">Recovery key</label><input id="code" required pattern="[a-f0-9]{64}" autocomplete="off" spellcheck="false"><p>Restoring merges this device’s tokens into that collection.</p><button class="done">Restore and merge</button></form></details>'));$('quiet').checked=!!get('quiet');$('quiet').onchange=e=>{put('quiet',e.target.checked);render()};
  if(enabled){$('reveal').onclick=()=>{$('keyBox').textContent=get('key');$('keyBox').hidden=false}}else{$('enable').onclick=()=>{put('key',Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join(''));settings();queueSync()};$('restore').onsubmit=async e=>{e.preventDefault();const key=$('code').value.trim(),btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const res=await api(key,{lookup:true});if(!res.exists)throw Error();put('key',key);merge(res);settings();queueSync()}catch{toast('Could not restore. Check the key and your connection.');btn.disabled=false}}}}
 $('settings').onclick=settings;
 async function api(key,data){const res=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data),signal:AbortSignal.timeout(45000)});if(!res.ok)throw Error('Sync unavailable');return res.json()}

@@ -1,4 +1,4 @@
-const cacheName='stillwater-assets-1';
+const cacheName='stillwater-assets-2';
 const assets=['/','/app.js','/style.css','/lake.webp'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(assets))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('stillwater-assets-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
