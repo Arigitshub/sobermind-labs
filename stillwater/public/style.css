@@ -6,3 +6,18 @@
 .otherPractice{color:#fff8ec;text-decoration:underline;text-underline-offset:4px;font-weight:650;min-height:44px;padding:7px}
 #logCraving:disabled{cursor:default;opacity:1;background:#e3ebd8}
 .historyrow{gap:10px;flex-wrap:wrap}
+
+/* Stillwater lake and token artwork. Decorative only, with no added motion. */
+.hero{border:1px solid #46526a;box-shadow:0 10px 24px #20334417}
+.hero:before{background:linear-gradient(90deg,#111f34ed 0%,#17263bd6 32%,#26364b87 58%,#2d3d4f10 90%),linear-gradient(0deg,#14253838,transparent 60%)}
+.heroText{position:relative;z-index:1}
+.hero:after{content:"";position:absolute;inset:8px;border:1px solid #f9e6c732;border-radius:13px;pointer-events:none}
+.bank{background:radial-gradient(ellipse at 50% 37%,#f5deb386,transparent 63%),linear-gradient(145deg,#fffdf7,#f7eee0);border-color:#e7d9c3;box-shadow:0 8px 22px #53462e0a}
+.tokenScene{isolation:isolate}
+.tokenScene:before{content:"";position:absolute;z-index:-1;width:min(184px,95%);height:90px;background:repeating-radial-gradient(ellipse at center,transparent 0 11px,#98744338 12px,transparent 13px 18px);transform:translateY(11px) scaleY(.69);border-radius:50%}
+.orbit{width:152px;height:77px;border:1px solid #bca4718c}
+.orbit:before,.orbit:after{background:none}
+.coin{position:relative;background:linear-gradient(145deg,#fff0be 0%,#f6d18a 37%,#d8a355 77%,#b77b34);border-color:#a97335;outline-color:#efcf91;box-shadow:inset 0 0 0 4px #ffe0a1,inset 0 0 0 6px #ae7938,3px 5px 0 #946229,4px 9px 17px #71502742}
+.coin span{font-size:0;text-shadow:none;width:57%;height:57%;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath d='M30 9v7m-4-3.5h8M10 29c8-9 14 9 22 0s14-7 18-3M10 39c8-9 14 9 22 0s14-7 18-3M17 48c6-3 11 4 17-1 4-3 8-4 12-3' fill='none' stroke='%23ffe8ae' stroke-width='2.5' stroke-linecap='round' transform='translate(.8 1)'/%3E%3Cpath d='M30 9v7m-4-3.5h8M10 29c8-9 14 9 22 0s14-7 18-3M10 39c8-9 14 9 22 0s14-7 18-3M17 48c6-3 11 4 17-1 4-3 8-4 12-3' fill='none' stroke='%23764824' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.balance b{font-variant-numeric:tabular-nums;color:#26394a}
+@media(max-width:640px){.hero:before{background:linear-gradient(90deg,#111f34ed 0%,#17263bd6 43%,#26364b69 87%)}.tokenScene:before{width:62px;height:54px}.tokenScene .coin span{font-size:0}.tokenScene .coin{box-shadow:inset 0 0 0 2px #ffe0a1,inset 0 0 0 3px #ae7938,2px 3px 0 #946229,3px 5px 9px #71502742}.bank .balance b{font-size:32px}}
