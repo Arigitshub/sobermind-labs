@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto';
 import pg from 'pg';
 
 const assets = new Map([['/scene.js',['scene.js','text/javascript']],['/qr.js',['../node_modules/qrcode-generator/qrcode.js','text/javascript']],['/', ['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/sw.js',['sw.js','text/javascript']],['/style.css',['style.css','text/css']],['/lake.webp',['lake.webp','image/webp']]]);
+assets.set('/serif.woff2', ['../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2','font/woff2']);
+assets.set('/italic.woff2', ['../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2','font/woff2']);
+assets.set('/sans.woff2', ['../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2','font/woff2']);
 const pool = new pg.Pool({connectionString:process.env.DATABASE_URL,max:4,connectionTimeoutMillis:12000,idleTimeoutMillis:20000});
 pool.on('error',()=>console.error('Database connection interrupted'));
 const send = (res,status,data) => {res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};

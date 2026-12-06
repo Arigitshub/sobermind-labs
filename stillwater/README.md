@@ -1,6 +1,6 @@
 # Stillwater
 
-A phone-first practice studio. Count backward, sip water, or play a one-move chess puzzle. A one-tap craving log or a practice earns a permanent token. Craving entries include the time and appear in the collection history. Set a personal reward threshold and view the seven-day window starting from the first practice. Dates use America/New_York.
+A phone-first practice studio. Count backward, sip water, or play a one-move chess puzzle. A practice earns one permanent token when you confirm you tried it. Earlier check-ins remain in the collection and can still sync. Set a personal reward threshold and view the seven-day window starting from the first practice. Dates use America/New_York.
 
 ## Run
 

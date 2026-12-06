@@ -3,16 +3,16 @@ const $ = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const NS = 'stillwater.v1.';
 const practices = {
-  count: {title:'Count backward',sub:'Find your own rhythm',icon:'count',past:'I tried counting'},
-  water: {title:'Sip water',sub:'A sensory pause',icon:'water',past:'I tried water'},
-  chess: {title:'Play a chess puzzle',sub:'One move to focus',icon:'chess',past:'I tried chess'}
+  water: {title:'Sip water', sub:'Hold a glass and take a sip'},
+  count: {title:'Count backward', sub:'At your own pace'},
+  chess: {title:'Play a chess puzzle', sub:'One move to focus'}
 };
 const paths = {
   waves:'<path d="M2 10q3-4 7-1t7 0 6-1M2 15q3-4 7-1t7 0 6-1M4 6q3-3 6-1t6 0"/>',
   spark:'<path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/>',
   settings:'<path d="M4 7h8m5 0h3M4 17h3m5 0h8"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>',
   sprout:'<path d="M4 19c7 1 12-4 14-13M12 15C4 16 4 10 3 8c6 0 9 2 9 7Zm2-4c-1-6 3-9 8-9 0 5-3 9-8 9Z"/>',
-  count:'<path d="M4 7h16M4 12h12M4 17h8"/><circle cx="18" cy="7" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="17" r="2" fill="currentColor"/>',
+  count:'<path d="M4 9a8.5 8.5 0 1 1 .3 7M3 4v6h6M12 7v5l3 2"/>',
   water:'<path d="M5 5h14l-2 16H7L5 5Zm1 7q3-2 6 0t6 0M8 3h9"/>',
   chess:'<path d="m6 18 1-3 4-4-4 1-2-2 4-5 4-1 1-2 2 3q4 4 2 13H6Zm-1 3h14M10 7h.3"/>',
   gift:'<rect x="3" y="9" width="18" height="4" rx="1"/><path d="M5 13v8h14v-8m-7-4v12m0-12C4 9 6 2 9 4q2 0 3 5c1-5 3-6 5-5 3 2 0 5-5 5Z"/>',
@@ -33,19 +33,42 @@ function render(){
   const all=events(),today=dayKey(),reward=get('reward');
   $('date').textContent=dateLabel(today,{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
   $('total').textContent=all.length;$('colTotal').textContent=all.length+' token'+(all.length===1?'':'s');
+  $('unit').textContent = all.length === 1 ? 'token' : 'tokens';
   const logCount = all.filter(entry => entry.practice === 'craving').length;
   const practiceCount = all.length - logCount;
-  $('tokenBreakdown').textContent = logCount + (logCount === 1 ? ' craving logged' : ' cravings logged') +
-    ' · ' + practiceCount + (practiceCount === 1 ? ' practice tried' : ' practices tried');
+  const breakdown = [practiceCount + (practiceCount === 1 ? ' practice tried' : ' practices tried')];
+  if (logCount) breakdown.push(logCount + (logCount === 1 ? ' earlier check-in' : ' earlier check-ins'));
+  $('tokenBreakdown').textContent = breakdown.join(' · ');
   const first=all.at(-1)?.day||today;
   const block=Math.max(0,Math.floor((Date.parse(today)-Date.parse(first))/604800000));
   const start=offset(first,block*7);
   const counts=new Map();for(const e of all)counts.set(e.day,(counts.get(e.day)||0)+1);
-  $('week').replaceChildren(...Array.from({length:7},(_,i)=>{const d=offset(start,i),num=counts.get(d)||0;const el=document.createElement('div');el.className='day'+(d===today?' today':'');el.setAttribute('aria-label',dateLabel(d,{month:'short',day:'numeric'})+', '+num+' tokens');el.innerHTML='<small>'+dateLabel(d,{weekday:'short'})+'</small><b>'+num+'</b>';return el}));
-  $('weekNote').textContent=all.length?dateLabel(start,{month:'short',day:'numeric'})+' – '+dateLabel(offset(start,6),{month:'short',day:'numeric'})+' · New York time':'Your week begins with your first token.';
-  $('rewardText').textContent=reward?(all.length>=reward.goal?'Unlocked · ':'')+reward.label+' · '+Math.min(all.length,reward.goal)+' / '+reward.goal+' tokens':'Pick something small to look forward to.';
-  $('editReward').textContent=reward?'Edit reward →':'Choose a reward →';
-  const hist=$('history');hist.replaceChildren();if(!all.length)hist.textContent='Your first check-in or practice will appear here.';
+  $('week').replaceChildren(...Array.from({length:7}, (_,i) => {
+    const d = offset(start,i), num = counts.get(d) || 0;
+    const el = document.createElement('div');
+    el.className = 'day';
+    if (d === today) el.setAttribute('aria-current','date');
+    if (num) el.classList.add('earned');
+    el.setAttribute('aria-label', dateLabel(d,{month:'short',day:'numeric'}) +
+      (d > today ? ', upcoming' : ', ' + num + (num === 1 ? ' token' : ' tokens')));
+    const name = document.createElement('small'), count = document.createElement('b');
+    name.textContent = dateLabel(d,{weekday:'short'});
+    count.textContent = num || (d > today ? '·' : '0');
+    el.append(name, count);
+    return el;
+  }));
+  const range = {month:'short',day:'numeric'};
+  $('weekNote').textContent = all.length ? dateLabel(start,range)+' – '+dateLabel(offset(start,6),range) : 'Starts with your first token';
+  const meter = $('rewardMeter');
+  meter.hidden = !reward;
+  if (reward) {
+    meter.max = reward.goal;
+    meter.value = Math.min(all.length, reward.goal);
+  }
+  $('rewardText').textContent = reward ? (all.length >= reward.goal ? 'Unlocked · ' : '') +
+    reward.label + ' · ' + meter.value + ' / ' + reward.goal : 'Something to look forward to.';
+  $('editReward').textContent = reward ? 'Edit reward →' : 'Choose a reward →';
+  const hist=$('history');hist.replaceChildren();if(!all.length)hist.textContent='Your first practice will appear here.';
   for (const entry of all) {
     const row = document.createElement('div');
     row.className = 'historyrow';
@@ -57,7 +80,10 @@ function render(){
     const stamp = document.createElement('time');
     stamp.dateTime = entry.logged_at || entry.day;
     stamp.textContent = when;
-    row.append(title, stamp);
+    const mark = document.createElement('span');
+    mark.className = 'historyMark ' + entry.practice;
+    mark.innerHTML = icon(practices[entry.practice] ? entry.practice : 'waves');
+    row.append(mark, title, stamp);
     if (entry.practice !== 'craving' && entry.started_at && entry.logged_at) {
       const detail = document.createElement('small');
       const seconds = Math.max(0, Math.round((Date.parse(entry.logged_at) - Date.parse(entry.started_at)) / 1000));
@@ -69,7 +95,8 @@ function render(){
   $('saveStatus').textContent=get('key')?(syncMessage||'Cloud backup enabled'):'Saved on this device';
   const still = !!get('quiet') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.body.classList.toggle('quiet',still);
-  $('sceneToggle').textContent = still ? 'Scenery paused' : 'Pause scenery';
+  $('sceneToggle').textContent = still ? 'Resume scenery' : 'Pause scenery';
+  $('sceneToggle').hidden = matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('sceneToggle').setAttribute('aria-pressed', String(still));
 }
 function route(){const col=location.hash==='#collection';$('studio').hidden=col;$('collection').hidden=!col;for(const [id,active] of [['studioNav',!col],['collectionNav',col]]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')}if(col)window.scrollTo(0,0)}
@@ -79,7 +106,7 @@ window.addEventListener('hashchange',route);window.addEventListener('storage', e
 function show(tag,title,body){dialog.classList.remove('practicing');$('dialogTag').textContent=tag;$('content').innerHTML='<h2 id="dialogTitle">'+title+'</h2>'+body;if(!dialog.open)dialog.showModal();else $('close').focus()}
 $('close').onclick=()=>dialog.close();
 $('openLake').onclick = () => {
-  show('STILLWATER','Lake view','<div class="lakeVista" role="img" aria-label="A golden sun behind mountain ridges above a forest-lined lake"><canvas class="landscape"></canvas><button type="button" class="lakePebble" id="lakePebble" aria-label="Turn the lake pebble" aria-describedby="pebbleHint"><span class="pebbleHalo" aria-hidden="true"></span><span class="pebbleSurface" aria-hidden="true"></span></button></div><p id="pebbleHint">Tap the pebble or slide a finger across it to turn it.</p><button class="done" id="leaveLake">Back to studio</button>');
+  show('STILLWATER','Lake view','<div class="lakeVista" role="group" aria-label="A golden sun behind mountain ridges above a forest-lined lake"><canvas class="landscape"></canvas><button type="button" class="lakePebble" id="lakePebble" aria-label="Turn the lake pebble" aria-describedby="pebbleHint"><span class="pebbleHalo" aria-hidden="true"></span><span class="pebbleSurface" aria-hidden="true"></span></button></div><p id="pebbleHint">Tap the pebble or slide a finger across it to turn it.</p><button class="done" id="leaveLake">Back to studio</button>');
   dialog.classList.add('lakeDialog');
   window.paintLake($('content').querySelector('canvas'));
   setupPebble($('lakePebble'));
@@ -116,59 +143,34 @@ function setupPebble(button) {
     halo.animate([{transform:'scale(.75)',opacity:.55},{transform:'scale(1.65)',opacity:0}], {duration:1000,easing:'ease-out'});
   };
 }
-dialog.addEventListener('close', () => dialog.classList.remove('lakeDialog','practicing'));
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  dialog.classList.remove('lakeDialog','practicing');
+  $('content').replaceChildren();
+});
 $('sceneToggle').onclick = () => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return toast('Your device has reduced motion enabled.');
   put('quiet',!get('quiet')); render();
 };
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',render);
-$('start').onclick = () => {
-  const choices = Object.entries(practices).map(([kind, item]) =>
-    '<button type="button" class="practice" data-practice="' + kind + '">' +
-    '<span class="tile ' + kind + '">' + icon(item.icon) + '</span>' +
-    '<span><strong>' + item.title + '</strong><small>' + item.sub + '</small></span></button>'
-  ).join('');
-  show('PRACTICE', 'Choose a practice', '<div class="choices">' + choices + '</div>');
-};
-$('quickLog').onclick = () => {
-  const options = [['craving', 'Craving only', 'waves'], ...Object.entries(practices)
-    .map(([kind, item]) => [kind, item.past, item.icon])];
-  const buttons = options.map(([kind, title, symbol]) =>
-    '<button type="button" class="practice" data-record="' + kind + '">' +
-    '<span class="tile ' + kind + '">' + icon(symbol) + '</span><strong>' + title + '</strong></button>'
-  ).join('');
-  show('QUICK LOG', 'What happened?', '<p>Save one token with the current time.</p><div class="choices" id="quickChoices">' + buttons + '</div>');
-  const id = crypto.randomUUID();
-  $('quickChoices').onclick = event => {
-    const button = event.target.closest('[data-record]');
-    if (!button || !dialog.open || button.disabled) return;
-    button.disabled = true;
-    if (!saveToken(button.dataset.record, id)) {
-      button.disabled = false;
-      return;
-    }
-    dialog.close();
-    toast(button.dataset.record === 'craving' ? 'Craving logged. One token added.' : 'Practice logged. One token added.');
-  };
-};
-$('logCraving').onclick = event => {
-  const button = event.currentTarget;
-  if (button.getAttribute('aria-disabled') === 'true') return;
-  if (!saveToken('craving', crypto.randomUUID())) return;
-  button.setAttribute('aria-disabled', 'true');
-  $('logLabel').textContent = 'Logged ✓';
-  toast('Craving logged. One token added.');
-  setTimeout(() => {
-    button.removeAttribute('aria-disabled');
-    $('logLabel').textContent = 'Log a craving';
-  }, 1800);
-};
+for (const [kind, item] of Object.entries(practices)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'practice';
+  button.dataset.practice = kind;
+  button.setAttribute('aria-haspopup','dialog');
+  button.innerHTML = '<span class="tile '+kind+'">'+icon(kind)+'</span>' +
+    '<span><strong>'+item.title+'</strong><small>'+item.sub+'</small></span>' +
+    '<span class="arrow" aria-hidden="true">→</span>';
+  $('practices').append(button);
+}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-practice]');if(b)practice(b.dataset.practice)});
 function saveToken(practice, id, started) {
+  if (!Object.hasOwn(practices, practice) || !Number.isFinite(started)) return false;
   const now = new Date();
   const entry = {id, day:dayKey(now), practice};
   entry.logged_at = now.toISOString();
-  if (started !== undefined) entry.started_at = new Date(Math.min(started, now.getTime())).toISOString();
+  entry.started_at = new Date(Math.min(started, now.getTime())).toISOString();
   try {
     put('event.' + id, entry);
   } catch {
@@ -182,13 +184,23 @@ function saveToken(practice, id, started) {
 function practice(k){
   const started = Date.now();
   const content={count:'Start at 10,000 and count back by thousands. Tap for the next number, or count in your head.',water:'Hold your glass for a moment. Notice how it feels in your hand, then take a sip at your own pace.',chess:'White to move. Find checkmate in one.'};
-  const extra=k==='count'?'<button class="bigcount" id="countdown" aria-label="Count 10,000, tap for the next number">10,000</button>':k==='chess'?'<div class="board" id="board" aria-label="Chess puzzle"></div><p id="hint" role="status"></p><div class="puzzleNav"><small id="puzzleNo"></small><button class="textbtn" id="nextPuzzle">Another puzzle</button></div>':'<div class="tile water" style="margin:20px auto;width:84px;height:84px">'+icon('water')+'</div>';
+  const extra=k==='count'?'<button class="bigcount" id="countdown" aria-label="Count 10,000, tap for the next number">10,000</button>':k==='chess'?'<div class="board" id="board" aria-label="Chess puzzle"></div><p id="hint" role="status"></p><div class="puzzleNav"><small id="puzzleNo"></small><button class="textbtn" id="nextPuzzle">Another puzzle</button></div>':'<div class="waterRest" aria-hidden="true"><div class="glass"><div class="surface"></div></div></div>';
   const switches = Object.keys(practices).filter(kind=>kind!==k).sort((a,b)=>Number(b==='water')-Number(a==='water'));
   const switcher = '<div class="switchPractice" aria-label="Other practices">'+switches.map(kind=>'<button data-practice="'+kind+'">'+icon(kind)+practices[kind].title+'</button>').join('')+'</div>';
-  show('ONE PRACTICE · ONE TOKEN',practices[k].title,switcher+'<p id="chessPrompt">'+content[k]+'</p>'+extra+'<button class="done" id="earn">I tried it · collect 1 token</button><small class="effortNote">Trying counts, even if the urge stays.</small>');
+  show('ONE PRACTICE · ONE TOKEN',practices[k].title,'<p id="chessPrompt">'+content[k]+'</p>'+extra+'<button class="done" id="earn">I tried it · collect 1 token</button><small class="effortNote">Trying counts, even if the urge stays.</small>'+switcher);
   dialog.scrollTop=0;
   dialog.classList.add('practicing');
-  if(k==='count'){$('countdown').onclick=e=>{const b=e.currentTarget,n=Number(b.textContent.replaceAll(',',''))-1000;b.textContent=n>0?n.toLocaleString('en-US'):'✓';b.setAttribute('aria-label',n>0?'Count '+n+', tap for the next number':'Count complete');if(n<1)b.disabled=true}}
+  if (k === 'count') {
+    const counter = $('countdown');
+    let remaining = 10000;
+    counter.onclick = () => {
+      remaining -= 1000;
+      counter.style.setProperty('--progress', (10000 - remaining) / 100 + '%');
+      counter.textContent = remaining ? remaining.toLocaleString('en-US') : '✓';
+      counter.setAttribute('aria-label', remaining ? 'Count ' + remaining + ', tap for the next number' : 'Count complete');
+      if (!remaining) counter.disabled = true;
+    };
+  }
   if(k==='chess')chess();
   const id=crypto.randomUUID();
   $('earn').onclick=e=>collectPractice(k,id,started,e.currentTarget);
@@ -204,7 +216,9 @@ function collectPractice(kind, id, started, button) {
   const destination = document.querySelector('.shelf .coin');
   const heading = $('colTotal');
   heading.focus({preventScroll:true});
-  toast('One token added for trying.');
+  const reward = get('reward');
+  const unlocked = reward && events().length === reward.goal;
+  toast(unlocked ? 'Reward unlocked · ' + reward.label : 'One token earned. It stays yours.');
   if (document.body.classList.contains('quiet') || !destination.animate) return;
   const to = destination.getBoundingClientRect();
   const fly = destination.cloneNode(true);
