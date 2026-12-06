@@ -327,7 +327,68 @@ function chess(){
   next.onclick=()=>{index=(index+1)%chessPuzzles.length;selected=false;solved=false;draw();};
   draw();
 }
-$('editReward').onclick=()=>{const r=get('reward');show('YOUR COLLECTION','Choose a reward','<p>Pick something you would enjoy. Unlocking it keeps your full token total.</p><form id="rewardForm"><label for="label">Your reward</label><input id="label" required maxlength="100" placeholder="Something you’d enjoy"><label for="goal">Unlock at this many total tokens</label><input type="number" id="goal" min="1" max="999" required><button class="done">Save reward</button></form>');if(r){$('label').value=r.label;$('goal').value=r.goal}$('rewardForm').onsubmit=e=>{e.preventDefault();const label=$('label').value.trim();if(!label){$('label').focus();return}put('reward',{label,goal:Number($('goal').value),updated:Date.now()});render();dialog.close();toast('Reward saved');queueSync()}};
+const rewardIdeas = ['A gym visit', 'A sauna visit', 'A steak dinner', 'A gift for someone'];
+
+$('editReward').onclick = () => {
+  const saved = get('reward');
+  show('YOUR COLLECTION', saved ? 'Edit your reward' : 'Choose a reward', `
+    <form id="rewardForm">
+      <fieldset class="rewardIdeas">
+        <legend>Pick an idea or write your own</legend>
+        <div id="ideaList"></div>
+      </fieldset>
+      <label for="label">Your reward</label>
+      <input id="label" required maxlength="100" placeholder="Something you’d enjoy">
+      <label for="goal">Unlock at this many total tokens</label>
+      <input type="number" inputmode="numeric" id="goal" min="1" max="999" required>
+      <small class="rewardNote">You keep every token when you unlock a reward.</small>
+      <button class="done" type="submit">Save reward</button>
+    </form>`);
+  const field = $('label');
+  const goal = $('goal');
+  if (saved) {
+    field.value = saved.label;
+    goal.value = saved.goal;
+  }
+  const list = $('ideaList');
+  function reflectSelection() {
+    field.setCustomValidity('');
+    for (const button of list.children) {
+      button.setAttribute('aria-pressed', String(field.value.trim() === button.textContent));
+    }
+  }
+  for (const idea of rewardIdeas) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = idea;
+    button.onclick = () => {
+      field.value = idea;
+      reflectSelection();
+    };
+    list.append(button);
+  }
+  field.oninput = reflectSelection;
+  reflectSelection();
+  $('rewardForm').onsubmit = event => {
+    event.preventDefault();
+    const label = field.value.trim();
+    if (!label) {
+      field.setCustomValidity('Choose an idea or type a reward.');
+      field.reportValidity();
+      return;
+    }
+    try {
+      put('reward', {label, goal: Number(goal.value), updated: Date.now()});
+    } catch {
+      $('rewardForm').querySelector('.rewardNote').textContent = 'Could not save. Allow browser storage and try again.';
+      return;
+    }
+    render();
+    dialog.close();
+    toast('Reward saved');
+    queueSync();
+  };
+};
 function settings() {
   const key = get('key');
   const recovery = '<details><summary>Link an existing collection</summary><form id="restore"><label for="code">Recovery key</label><input id="code" required pattern="[a-f0-9]{64}" autocomplete="off" spellcheck="false"><p>This adds this device’s tokens to the linked collection.</p><button class="done">Link and merge</button></form></details>';
